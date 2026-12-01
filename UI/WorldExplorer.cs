@@ -42,16 +42,39 @@ namespace NewWorldPP2.UI
                 ShowLocation(player, location, state);
                 Console.WriteLine();
                 Console.WriteLine("1) Travel");
-                Console.WriteLine("2) Interact with a person, object, or location service");
-                Console.WriteLine("3) View character");
-                Console.WriteLine("4) Enter dungeon or gauntlet");
-                Console.WriteLine("5) Search for an encounter");
-                Console.WriteLine("6) Challenge a local NPC");
-                Console.WriteLine("7) View quests");
-                Console.WriteLine("8) Leave the fantasy world");
+                Console.WriteLine("2) Interact");
+                Console.WriteLine("3) More actions");
+                Console.WriteLine("4) Leave the fantasy world");
                 Console.Write("Choose an action: ");
+                var action = Console.ReadLine() ?? string.Empty;
+                if (action == "3")
+                {
+                    Console.Clear();
+                    Console.WriteLine("=== More Actions ===");
+                    Console.WriteLine("1) View character");
+                    Console.WriteLine("2) Enter dungeon or gauntlet");
+                    Console.WriteLine("3) Search for an encounter");
+                    Console.WriteLine("4) Challenge a local NPC");
+                    Console.WriteLine("5) View quests");
+                    Console.WriteLine("6) Back");
+                    Console.Write("Choose an action: ");
+                    action = Console.ReadLine() switch
+                    {
+                        "1" => "3",
+                        "2" => "4",
+                        "3" => "5",
+                        "4" => "6",
+                        "5" => "7",
+                        _ => string.Empty
+                    };
+                    if (action.Length == 0) continue;
+                }
+                else if (action == "4")
+                {
+                    action = "8";
+                }
 
-                switch (Console.ReadLine())
+                switch (action)
                 {
                     case "1":
                         Travel(map, state, location, player, quests);

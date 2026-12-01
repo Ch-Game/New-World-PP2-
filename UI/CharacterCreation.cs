@@ -13,8 +13,9 @@ namespace NewWorldPP2.UI
         public static NewWorldPP2.Entities.PlayerCharacter CreateCharacter()
         {
             var pc = new NewWorldPP2.Entities.PlayerCharacter();
+            bool quickStart;
             Console.Clear();
-            Console.WriteLine("--- Create New Character ---");
+            Console.WriteLine("--- Start a New Adventure ---");
             // Require a valid name (non-empty, length and character checks)
             while (true)
             {
@@ -30,31 +31,62 @@ namespace NewWorldPP2.UI
                 Console.Clear();
             }
 
-            pc.Race = ChooseRace();
+            while (true)
+            {
+                Console.WriteLine();
+                Console.WriteLine("Press Enter for a quick start, or type C to customize your character.");
+                var choice = Console.ReadLine()?.Trim();
+                if (string.IsNullOrEmpty(choice))
+                {
+                    quickStart = true;
+                    SetQuickStartDefaults(pc);
+                    break;
+                }
+                if (choice.Equals("C", StringComparison.OrdinalIgnoreCase))
+                {
+                    quickStart = false;
+                    pc.Race = ChooseRace();
+                    pc.Class = NewWorldPP2.UI.CharacterCustomization.ChooseClass();
+                    pc.StartingWeapon = NewWorldPP2.UI.CharacterCustomization.ChooseWeapon(pc.Class);
+                    pc.StartingArmor = NewWorldPP2.UI.CharacterCustomization.ChooseArmor(pc.Class);
+                    Console.WriteLine($"You have {PointsToDistribute} points to distribute among nine stats.");
+                    pc.BaseStats = DistributePoints(PointsToDistribute);
+                    break;
+                }
 
-            // Allow the player to choose a class and starting gear via the CharacterCustomization system
-            pc.Class = NewWorldPP2.UI.CharacterCustomization.ChooseClass();
-            pc.StartingWeapon = NewWorldPP2.UI.CharacterCustomization.ChooseWeapon(pc.Class);
-            pc.StartingArmor = NewWorldPP2.UI.CharacterCustomization.ChooseArmor(pc.Class);
-
-            Console.WriteLine($"You have {PointsToDistribute} points to distribute among nine stats.");
-            pc.BaseStats = DistributePoints(PointsToDistribute);
+                Console.WriteLine("Enter C to customize, or press Enter for a quick start.");
+            }
 
             ApplyRaceModifiers(pc);
             pc.Skills.Add("Combat Training");
             pc.RefreshMoves();
-            Console.Clear();
-            Console.WriteLine("Write a short backstory (press Enter twice to finish):");
-            pc.Backstory = ReadMultiline();
+            if (!quickStart)
+            {
+                Console.Clear();
+                Console.WriteLine("Add an optional backstory (press Enter twice on an empty line to finish or skip):");
+                pc.Backstory = ReadMultiline();
+            }
 
             Console.Clear();
             Console.WriteLine("Character created:");
             Console.WriteLine(pc.GetFullDescription());
-            Console.WriteLine("Press Enter to continue...");
-            Console.ReadLine();
+            if (!quickStart)
+            {
+                Console.WriteLine("Press Enter to continue...");
+                Console.ReadLine();
+            }
             Console.Clear();
 
             return pc;
+        }
+
+        private static void SetQuickStartDefaults(NewWorldPP2.Entities.PlayerCharacter pc)
+        {
+            pc.Race = Race.Human;
+            pc.Class = CharacterClass.Brawler;
+            pc.StartingWeapon = WeaponType.Gauntlets;
+            pc.StartingArmor = ArmorType.Chestplate;
+            pc.BaseStats = new Stats(5, 5, 5, 5, 5, 5, 5, 5, 4);
         }
 
         // Provides a menu for changing an existing character's details.
@@ -159,72 +191,95 @@ namespace NewWorldPP2.UI
         // Allocates a fixed pool of points across all character stats.
         private static Stats DistributePoints(int totalPoints)
         {
-            Stats s = new Stats(1, 1, 1, 1, 1, 1, 1, 1, 1);
-            int remaining = totalPoints;
+            var stats = new Stats(1, 1, 1, 1, 1, 1, 1, 1, 1);
+            var statNames = new[]
+            {
+                "Strength", "Dexterity", "Constitution", "Intelligence", "Wisdom",
+                "Charisma", "Luck", "Perception", "Speed"
+            };
+            var allocations = new int[statNames.Length];
+            var remaining = totalPoints;
 
             while (true)
             {
                 Console.Clear();
-                Console.WriteLine("Distribute your points:");
-                Console.WriteLine($"Remaining points: {remaining}");
-                Console.WriteLine(s.ToString());
+                Console.WriteLine("Allocate your points (choose a stat to set its allocation):");
+                Console.WriteLine($"Points remaining: {remaining} of {totalPoints}");
+                Console.WriteLine(stats);
                 Console.WriteLine();
-                Console.WriteLine("Enter values to add to each stat. Leave blank to skip or enter 0.");
-
-                int newVal;
-                remaining = PromptAddToStat("Strength", s.Strength, out newVal, remaining);
-                s.Strength = newVal;
-                remaining = PromptAddToStat("Dexterity", s.Dexterity, out newVal, remaining);
-                s.Dexterity = newVal;
-                remaining = PromptAddToStat("Constitution", s.Constitution, out newVal, remaining);
-                s.Constitution = newVal;
-                remaining = PromptAddToStat("Intelligence", s.Intelligence, out newVal, remaining);
-                s.Intelligence = newVal;
-                remaining = PromptAddToStat("Wisdom", s.Wisdom, out newVal, remaining);
-                s.Wisdom = newVal;
-                remaining = PromptAddToStat("Charisma", s.Charisma, out newVal, remaining);
-                s.Charisma = newVal;
-                remaining = PromptAddToStat("Luck", s.Luck, out newVal, remaining);
-                s.Luck = newVal;
-                remaining = PromptAddToStat("Perception", s.Perception, out newVal, remaining);
-                s.Perception = newVal;
-                remaining = PromptAddToStat("Speed", s.Speed, out newVal, remaining);
-                s.Speed = newVal;
-
-                if (remaining < 0)
+                for (var i = 0; i < statNames.Length; i++)
                 {
-                    Console.WriteLine("You allocated too many points. Press Enter to try again...");
+                    Console.WriteLine($"{i + 1}) {statNames[i]}: {GetStatValue(stats, i)} (allocated: {allocations[i]})");
+                }
+
+                Console.Write("Choose a stat (1-9), or 0 to finish: ");
+                var input = Console.ReadLine()?.Trim();
+                if (!int.TryParse(input, out var choice) || choice < 0 || choice > statNames.Length)
+                {
+                    Console.WriteLine("Choose a number from 0 to 9. Press Enter to continue...");
                     Console.ReadLine();
                     continue;
                 }
 
-                Console.WriteLine($"Allocation complete. Remaining: {remaining}. Accept? (y/n)");
-                var ans = Console.ReadLine()?.Trim().ToLowerInvariant() ?? "";
-                if (ans == "y" || ans == "yes") break;
+                if (choice == 0)
+                {
+                    if (remaining == 0) break;
+                    Console.WriteLine($"Assign the remaining {remaining} points before finishing. Press Enter...");
+                    Console.ReadLine();
+                    continue;
+                }
+
+                var index = choice - 1;
+                var maximum = allocations[index] + remaining;
+                Console.Write($"Set points assigned to {statNames[index]} (0-{maximum}, currently {allocations[index]}): ");
+                var allocationInput = Console.ReadLine()?.Trim();
+                if (!int.TryParse(allocationInput, out var newAllocation) || newAllocation < 0 || newAllocation > maximum)
+                {
+                    Console.WriteLine($"Enter a whole number between 0 and {maximum}. Press Enter...");
+                    Console.ReadLine();
+                    continue;
+                }
+
+                remaining += allocations[index] - newAllocation;
+                allocations[index] = newAllocation;
+                SetStatValue(stats, index, newAllocation + 1);
             }
 
-            return s;
+            return stats;
         }
 
-        // Validates one stat allocation and returns the points spent.
-        private static int PromptAddToStat(string name, int current, out int newVal, int remaining)
+        private static int GetStatValue(Stats stats, int index)
         {
-            Console.Write($"{name} (current {current}) add: ");
-            var input = Console.ReadLine();
-            if (string.IsNullOrWhiteSpace(input))
+            return index switch
             {
-                newVal = current;
-                return remaining;
-            }
+                0 => stats.Strength,
+                1 => stats.Dexterity,
+                2 => stats.Constitution,
+                3 => stats.Intelligence,
+                4 => stats.Wisdom,
+                5 => stats.Charisma,
+                6 => stats.Luck,
+                7 => stats.Perception,
+                8 => stats.Speed,
+                _ => throw new ArgumentOutOfRangeException(nameof(index))
+            };
+        }
 
-            if (!int.TryParse(input.Trim(), out var add))
+        private static void SetStatValue(Stats stats, int index, int value)
+        {
+            switch (index)
             {
-                newVal = current;
-                return remaining;
+                case 0: stats.Strength = value; break;
+                case 1: stats.Dexterity = value; break;
+                case 2: stats.Constitution = value; break;
+                case 3: stats.Intelligence = value; break;
+                case 4: stats.Wisdom = value; break;
+                case 5: stats.Charisma = value; break;
+                case 6: stats.Luck = value; break;
+                case 7: stats.Perception = value; break;
+                case 8: stats.Speed = value; break;
+                default: throw new ArgumentOutOfRangeException(nameof(index));
             }
-
-            newVal = current + add;
-            return remaining - add;
         }
 
         // Rebuilds the final stats by applying the selected race's modifiers.

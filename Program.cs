@@ -23,19 +23,70 @@ namespace NewWorldPP2
             {
                 Console.Clear();
                 ShowTitleScreen();
-                Console.WriteLine("=== Character Menu ===");
-                Console.WriteLine("1) Create New Character");
-                Console.WriteLine("2) Customize Character");
-                Console.WriteLine("3) View Character");
-                Console.WriteLine("4) Save Character");
-                Console.WriteLine("5) Load Character");
-                Console.WriteLine("6) Delete Save");
-                Console.WriteLine("7) Start Fantasy World");
-                Console.WriteLine("8) Multiplayer");
-                Console.WriteLine("9) Manage Moves");
-                Console.WriteLine("10) Exit");
+                Console.WriteLine("=== New World ===");
+                Console.WriteLine("1) Start / Continue Adventure");
+                Console.WriteLine("2) Character");
+                Console.WriteLine("3) More Options");
+                Console.WriteLine("4) Exit");
                 Console.Write("Choose an option: ");
                 var key = Console.ReadLine() ?? string.Empty;
+
+                if (key == "1")
+                {
+                    if (player == null)
+                    {
+                        player = CharacterCreation.CreateCharacter();
+                        saveUsername = null;
+                        savePassword = null;
+                        worldState = new WorldState();
+                        quests = new List<Quest>();
+                    }
+                    key = "7";
+                }
+                else if (key == "2")
+                {
+                    Console.Clear();
+                    Console.WriteLine("=== Character ===");
+                    Console.WriteLine("1) Create New Character");
+                    Console.WriteLine("2) Customize Character");
+                    Console.WriteLine("3) View Character");
+                    Console.WriteLine("4) Back");
+                    Console.Write("Choose an option: ");
+                    key = Console.ReadLine() switch
+                    {
+                        "1" => "1",
+                        "2" => "2",
+                        "3" => "3",
+                        _ => string.Empty
+                    };
+                    if (key.Length == 0) continue;
+                }
+                else if (key == "3")
+                {
+                    Console.Clear();
+                    Console.WriteLine("=== More Options ===");
+                    Console.WriteLine("1) Save Character");
+                    Console.WriteLine("2) Load Character");
+                    Console.WriteLine("3) Delete Save");
+                    Console.WriteLine("4) Multiplayer");
+                    Console.WriteLine("5) Manage Moves");
+                    Console.WriteLine("6) Back");
+                    Console.Write("Choose an option: ");
+                    key = Console.ReadLine() switch
+                    {
+                        "1" => "4",
+                        "2" => "5",
+                        "3" => "6",
+                        "4" => "8",
+                        "5" => "9",
+                        _ => string.Empty
+                    };
+                    if (key.Length == 0) continue;
+                }
+                else if (key == "4")
+                {
+                    key = "10";
+                }
 
                 switch (key)
                 {
