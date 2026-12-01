@@ -16,6 +16,7 @@ namespace NewWorldPP2.UI
             var map = WorldMap.CreateDefault();
             var state = savedState ?? new WorldState();
             var quests = savedQuests ?? new List<Quest>();
+            var isNewWorld = savedState == null;
             string? lastLocationId = null;
 
             while (true)
@@ -28,10 +29,11 @@ namespace NewWorldPP2.UI
 
                 if (!string.Equals(lastLocationId, location.Id, StringComparison.Ordinal))
                 {
-                    if (lastLocationId != null)
+                    if (isNewWorld && lastLocationId == null)
                     {
                         WeatherSystem.ChangeForLocation(state, location.Type);
                     }
+                    isNewWorld = false;
                     ShowArrival(location);
                     lastLocationId = location.Id;
                 }
@@ -55,7 +57,7 @@ namespace NewWorldPP2.UI
                         Travel(map, state, location, player, quests);
                         break;
                     case "2":
-                        InteractWithObject(player, location, quests);
+                        InteractWithObject(player, location, quests, WeatherSystem.GetCurrent(state));
                         break;
                     case "3":
                         Console.Clear();
@@ -174,6 +176,7 @@ namespace NewWorldPP2.UI
         {
             Console.Clear();
             Console.WriteLine($"=== Encounter: {encounter.Name} ===");
+            AsciiArtRenderer.WriteEncounter(encounter.Type);
             Console.WriteLine(encounter.Description);
             Console.WriteLine($"Weather: {weather.Name} - {weather.Description}");
             Console.WriteLine();
@@ -273,6 +276,7 @@ namespace NewWorldPP2.UI
 
             player.Inventory.Add(item);
             Console.WriteLine($"You acquire: {item.Name}.");
+            AsciiArtRenderer.WriteWeapon(item.WeaponCategory);
         }
 
         // Displays current and completed quest progress.
@@ -298,6 +302,7 @@ namespace NewWorldPP2.UI
         {
             Console.Clear();
             Console.WriteLine($"You arrive at {location.Name}.");
+            AsciiArtRenderer.WriteArea(location);
             Console.WriteLine(location.Type switch
             {
                 LocationType.Tavern => "The smell of warm food and woodsmoke welcomes you.",
@@ -312,7 +317,7 @@ namespace NewWorldPP2.UI
         }
 
         // Displays and resolves the location's interactable objects.
-        private static void InteractWithObject(PlayerCharacter player, WorldLocation location, List<Quest> quests)
+        private static void InteractWithObject(PlayerCharacter player, WorldLocation location, List<Quest> quests, WeatherCondition weather)
         {
             Console.Clear();
             Console.WriteLine($"People and objects at {location.Name}");
@@ -343,7 +348,7 @@ namespace NewWorldPP2.UI
 
             if (choice == serviceChoice)
             {
-                UseLocationServices(player, location);
+                UseLocationServices(player, location, weather);
                 return;
             }
 
@@ -352,12 +357,12 @@ namespace NewWorldPP2.UI
             Console.WriteLine(interaction.Name);
             Console.WriteLine(interaction.Description);
             Console.WriteLine();
-            ResolveInteraction(player, location, interaction, quests);
+            ResolveInteraction(player, location, interaction, quests, weather);
             Pause();
         }
 
         // Applies the behavior associated with one selected interaction.
-        private static void ResolveInteraction(PlayerCharacter player, WorldLocation location, WorldInteraction interaction, List<Quest> quests)
+        private static void ResolveInteraction(PlayerCharacter player, WorldLocation location, WorldInteraction interaction, List<Quest> quests, WeatherCondition weather)
         {
             switch (interaction.Type)
             {
@@ -386,7 +391,7 @@ namespace NewWorldPP2.UI
                     Console.WriteLine("Quest accepted and added to your tracked quests.");
                     break;
                 case WorldInteractionType.Service:
-                    UseSpecificService(player, interaction);
+                    UseSpecificService(player, interaction, weather);
                     break;
                 case WorldInteractionType.Chest:
                     if (player.TryOpenChest(interaction.Id))
@@ -426,13 +431,14 @@ namespace NewWorldPP2.UI
         }
 
         // Handles a named service interaction such as resting or training.
-        private static void UseSpecificService(PlayerCharacter player, WorldInteraction interaction)
+        private static void UseSpecificService(PlayerCharacter player, WorldInteraction interaction, WeatherCondition weather)
         {
             if (interaction.Id.Contains("room", StringComparison.Ordinal) || interaction.Id.Contains("blessing", StringComparison.Ordinal))
             {
-                player.Health = player.MaxHealth;
+                var restored = WeatherSystem.GetHealingAmount(player.MaxHealth - player.Health, weather);
+                player.Health += restored;
                 player.Morality++;
-                Console.WriteLine("The service restores your health and lifts your spirits.");
+                Console.WriteLine($"The service restores {restored} health and lifts your spirits.");
             }
             else if (interaction.Id.Contains("smith", StringComparison.Ordinal))
             {
@@ -444,19 +450,21 @@ namespace NewWorldPP2.UI
                 }
 
                 player.Gold -= cost;
-                player.Inventory.Add(ItemFactory.CreateWeapon(WeaponCategory.Sword, Material.Iron, ItemRarity.Common));
+                var weapon = ItemFactory.CreateWeapon(WeaponCategory.Sword, Material.Iron, ItemRarity.Common);
+                player.Inventory.Add(weapon);
+                AsciiArtRenderer.WriteWeapon(weapon.WeaponCategory);
                 Console.WriteLine("You purchase an Iron Sword.");
             }
             else
             {
                 player.MaxHealth++;
-                player.Health = Math.Min(player.MaxHealth, player.Health + 1);
+                player.Health += WeatherSystem.GetHealingAmount(1, weather);
                 Console.WriteLine("The service improves your readiness. Maximum health increases by 1.");
             }
         }
 
         // Opens the service menu appropriate to the current location.
-        private static void UseLocationServices(PlayerCharacter player, WorldLocation location)
+        private static void UseLocationServices(PlayerCharacter player, WorldLocation location, WeatherCondition weather)
         {
             Console.Clear();
             Console.WriteLine($"=== {location.Name} ===");
@@ -478,13 +486,13 @@ namespace NewWorldPP2.UI
             switch (location.Type)
             {
                 case LocationType.Tavern:
-                    if (choice == "1") TavernRest(player);
+                    if (choice == "1") TavernRest(player, weather);
                     else if (choice == "2") TavernRumors();
                     else InvalidServiceChoice();
                     break;
                 case LocationType.Guild:
                     if (choice == "1") GuildContract(player);
-                    else if (choice == "2") GuildTraining(player);
+                    else if (choice == "2") GuildTraining(player, weather);
                     else InvalidServiceChoice();
                     break;
                 case LocationType.Market:
@@ -496,7 +504,7 @@ namespace NewWorldPP2.UI
                     else InvalidServiceChoice();
                     break;
                 case LocationType.Shrine:
-                    if (choice == "1") ShrineInteraction(player);
+                    if (choice == "1") ShrineInteraction(player, weather);
                     else if (choice == "2") ShrineHistory();
                     else InvalidServiceChoice();
                     break;
@@ -551,10 +559,11 @@ namespace NewWorldPP2.UI
         }
 
         // Resolves the tavern's rest service.
-        private static void TavernRest(PlayerCharacter player)
+        private static void TavernRest(PlayerCharacter player, WeatherCondition weather)
         {
-            player.Health = player.MaxHealth;
-            Console.WriteLine("You rest fully and recover all health.");
+            var restored = WeatherSystem.GetHealingAmount(player.MaxHealth - player.Health, weather);
+            player.Health += restored;
+            Console.WriteLine($"You rest and recover {restored} health.");
         }
 
         // Resolves the tavern's rumor service.
@@ -573,10 +582,10 @@ namespace NewWorldPP2.UI
         }
 
         // Resolves guild training.
-        private static void GuildTraining(PlayerCharacter player)
+        private static void GuildTraining(PlayerCharacter player, WeatherCondition weather)
         {
             player.MaxHealth++;
-            player.Health = Math.Min(player.MaxHealth, player.Health + 1);
+            player.Health += WeatherSystem.GetHealingAmount(1, weather);
             Console.WriteLine("Guild training permanently increases your maximum health by 1.");
         }
 
@@ -605,12 +614,13 @@ namespace NewWorldPP2.UI
         }
 
         // Resolves the shrine's guidance and recovery options.
-        private static void ShrineInteraction(PlayerCharacter player)
+        private static void ShrineInteraction(PlayerCharacter player, WeatherCondition weather)
         {
-            player.Health = player.MaxHealth;
+            var restored = WeatherSystem.GetHealingAmount(player.MaxHealth - player.Health, weather);
+            player.Health += restored;
             player.Morality++;
             Console.WriteLine("You pray at the shrine. Your wounds close and your resolve strengthens.");
-            Console.WriteLine("Health restored and morality increased by 1.");
+            Console.WriteLine($"You recover {restored} health and morality increases by 1.");
         }
 
         // Shares local history without consuming the shrine's recovery service.
@@ -640,7 +650,9 @@ namespace NewWorldPP2.UI
             {
                 var gold = 30 + StatCalculator.RewardBonus(player.Stats) * 2;
                 player.Gold += gold;
-                player.Inventory.Add(ItemFactory.CreateWeapon(WeaponCategory.Dagger, Material.Bronze, ItemRarity.Uncommon));
+                var weapon = ItemFactory.CreateWeapon(WeaponCategory.Dagger, Material.Bronze, ItemRarity.Uncommon);
+                player.Inventory.Add(weapon);
+                AsciiArtRenderer.WriteWeapon(weapon.WeaponCategory);
                 Console.WriteLine($"You defeat a lurking creature and recover {gold} gold and an Uncommon Bronze Dagger.");
             }
             else

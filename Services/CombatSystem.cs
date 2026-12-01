@@ -14,6 +14,7 @@ namespace NewWorldPP2.Services
             weather ??= WeatherSystem.GetCondition("Clear");
             player.RefreshMoves();
             Console.Clear();
+            AsciiArtRenderer.WriteFight(enemy, ChooseWeapon(player)?.WeaponCategory);
             Console.WriteLine($"A fight begins: {enemy.Name}!");
             Console.WriteLine(enemy.Name + " has " + enemy.MaxHealth + " health.");
             Console.WriteLine($"Weather: {weather.Name} - {weather.Description}");
@@ -44,7 +45,7 @@ namespace NewWorldPP2.Services
                         break;
                     case "3":
                         Console.Clear();
-                        actionSucceeded = UsePotion(player);
+                        actionSucceeded = UsePotion(player, weather);
                         break;
                     case "4":
                         if (Dice.Roll(100) <= StatCalculator.FleeChance(player.Stats) - StatCalculator.InitiativeBonus(enemy.Stats))
@@ -86,6 +87,7 @@ namespace NewWorldPP2.Services
                 {
                     player.Inventory.Add(enemy.ItemReward);
                     Console.WriteLine($"You acquire: {enemy.ItemReward.Name}.");
+                    AsciiArtRenderer.WriteWeapon(enemy.ItemReward.WeaponCategory);
                 }
 
                 return true;
@@ -184,7 +186,8 @@ namespace NewWorldPP2.Services
 
             if (selected.Healing > 0)
             {
-                var restored = Math.Min(player.MaxHealth - player.Health, Math.Max(0, selected.Healing + weather.HealingModifier + StatCalculator.HealingBonus(player.Stats)));
+                var healing = WeatherSystem.GetHealingAmount(selected.Healing + StatCalculator.HealingBonus(player.Stats), weather);
+                var restored = Math.Min(player.MaxHealth - player.Health, healing);
                 player.Health += restored;
                 Console.WriteLine($"You use {selected.Name} and restore {restored} health.");
             }
@@ -219,7 +222,7 @@ namespace NewWorldPP2.Services
         }
 
         // Consumes the first available potion and restores its magic value as health.
-        private static bool UsePotion(PlayerCharacter player)
+        private static bool UsePotion(PlayerCharacter player, WeatherCondition weather)
         {
             for (var i = 0; i < player.Inventory.Count; i++)
             {
@@ -227,7 +230,7 @@ namespace NewWorldPP2.Services
                 if (!item.Name.Contains("Potion", StringComparison.OrdinalIgnoreCase)) continue;
 
                 player.Inventory.RemoveAt(i);
-                var restored = Math.Max(1, item.Magic + StatCalculator.HealingBonus(player.Stats));
+                var restored = Math.Max(1, WeatherSystem.GetHealingAmount(item.Magic + StatCalculator.HealingBonus(player.Stats), weather));
                 player.Health = Math.Min(player.MaxHealth, player.Health + restored);
                 Console.WriteLine($"You use {item.Name} and restore {restored} health.");
                 return true;

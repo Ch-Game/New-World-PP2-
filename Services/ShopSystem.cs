@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using NewWorldPP2.Entities;
+using NewWorldPP2.UI;
 
 namespace NewWorldPP2.Services
 {
@@ -26,6 +27,7 @@ namespace NewWorldPP2.Services
                     var offer = offers[i];
                     Console.WriteLine($"{i + 1}) {offer.Item.Name} - {offer.Price} gold");
                     Console.WriteLine($"   {offer.Item}");
+                    AsciiArtRenderer.WriteWeapon(offer.Item.WeaponCategory);
                 }
 
                 Console.WriteLine("0) Leave shop");

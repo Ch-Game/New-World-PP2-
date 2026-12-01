@@ -29,6 +29,11 @@ namespace NewWorldPP2.Services.World
     {
         public static WeatherCondition GetCurrent(WorldState state) => GetCondition(state.CurrentWeather);
 
+        public static int GetHealingAmount(int baseHealing, WeatherCondition weather)
+        {
+            return Math.Max(0, baseHealing + weather.HealingModifier);
+        }
+
         public static void ChangeForLocation(WorldState state, LocationType locationType)
         {
             var roll = Dice.Roll(100);

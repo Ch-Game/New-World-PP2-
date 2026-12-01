@@ -1,6 +1,7 @@
 using System;
 using NewWorldPP2.Entities;
 using NewWorldPP2.Services.World;
+using NewWorldPP2.UI;
 
 namespace NewWorldPP2.Services
 {
@@ -54,6 +55,7 @@ namespace NewWorldPP2.Services
             player.Gold += goldReward;
 
             Console.Clear();
+            AsciiArtRenderer.WriteWeapon(finalReward.WeaponCategory);
             Console.WriteLine(isGauntlet
                 ? "You conquer the Emberfall Gauntlet!"
                 : "You conquer the depths of the Cinder Mines!");
