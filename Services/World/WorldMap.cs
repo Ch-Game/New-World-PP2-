@@ -84,7 +84,7 @@ namespace NewWorldPP2.Services.World
                     new WorldInteraction { Id = "whispering-woods-herbs", Name = "Gather moonleaf herbs", Description = "Pale herbs grow beneath the whispering trees.", Type = WorldInteractionType.Resource },
                     new WorldInteraction { Id = "whispering-woods-sounds", Name = "Follow the mysterious sounds", Description = "Something is moving beyond the moss-covered trail.", Type = WorldInteractionType.Sign }
                 },
-                Connections = new() { "silvermere-tavern", "old-watchtower" }
+                Connections = new() { "silvermere-tavern", "old-watchtower", "witchlight-lab" }
             });
             map.AddLocation(new WorldLocation
             {
@@ -99,7 +99,34 @@ namespace NewWorldPP2.Services.World
                     new WorldInteraction { Id = "watchtower-chest", Name = "Open the old supply chest", Description = "An abandoned supply chest rests beneath a layer of dust.", Type = WorldInteractionType.Chest },
                     new WorldInteraction { Id = "watchtower-sign", Name = "Read the old road marker", Description = "The marker points toward Silvermere and Emberfall.", Type = WorldInteractionType.Sign }
                 },
-                Connections = new() { "silvermere-guild", "silvermere-market", "whispering-woods", "emberfall-guild", "cinder-mines" }
+                Connections = new() { "silvermere-guild", "silvermere-market", "whispering-woods", "emberfall-guild", "cinder-mines", "witchlight-lab", "giant-cave" }
+            });
+            map.AddLocation(new WorldLocation
+            {
+                Id = "witchlight-lab",
+                Name = "The Witchlight Laboratory",
+                Type = LocationType.Dungeon,
+                Description = "An abandoned alchemy lab lies beneath the woods. Its former apprentices left behind potion vats, biology notes, and a hulking experiment guarding the deepest chamber.",
+                Features = new() { "Explore the laboratory", "Search for potion ingredients", "Defeat the experiment" },
+                Connections = new() { "whispering-woods", "old-watchtower" }
+            });
+            map.AddLocation(new WorldLocation
+            {
+                Id = "giant-cave",
+                Name = "The Giant's Cave",
+                Type = LocationType.Dungeon,
+                Description = "A vast cave mouth opens beneath the mountains. Strange potion fumes drift from within, and a sealed passage at its far end leads toward Mr. Preston's wizard tower.",
+                Features = new() { "Descend through the giant cave", "Find the passage to the wizard tower" },
+                Connections = new() { "old-watchtower", "preston-tower" }
+            });
+            map.AddLocation(new WorldLocation
+            {
+                Id = "preston-tower",
+                Name = "Mr. Preston's Wizard Tower",
+                Type = LocationType.Dungeon,
+                Description = "The tower laboratory belongs to Mr. Preston, an evil science wizard who drank his own experimental potions and transformed himself into a dragon. From here, he forces everyone across the world to do biology work every single day.",
+                Features = new() { "Climb the wizard tower", "Stop Mr. Preston" },
+                Connections = new() { "giant-cave" }
             });
             map.AddLocation(new WorldLocation
             {

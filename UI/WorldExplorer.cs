@@ -9,6 +9,11 @@ namespace NewWorldPP2.UI
     // Runs the main console loop for navigating and interacting with the world.
     public static class WorldExplorer
     {
+        private static readonly string[] RequiredSideBossDungeonIds =
+        {
+            "cinder-mines", "emberfall-gauntlet", "witchlight-lab"
+        };
+
         // Starts world exploration and returns when the player leaves or dies.
         public static void Enter(PlayerCharacter player, WorldState? savedState = null,
             List<Quest>? savedQuests = null, Action? onAutosave = null, Action? onDeath = null)
@@ -18,6 +23,12 @@ namespace NewWorldPP2.UI
             var quests = savedQuests ?? new List<Quest>();
             var isNewWorld = savedState == null;
             string? lastLocationId = null;
+            state.DefeatedDungeonBossIds ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (!state.StoryIntroductionSeen)
+            {
+                ShowStoryIntroduction();
+                state.StoryIntroductionSeen = true;
+            }
 
             while (true)
             {
@@ -90,7 +101,7 @@ namespace NewWorldPP2.UI
                     case "4":
                         if (location.Type is LocationType.Dungeon or LocationType.Gauntlet)
                         {
-                            DungeonSystem.Run(player, location, WeatherSystem.GetCurrent(state));
+                            DungeonSystem.Run(player, location, state, WeatherSystem.GetCurrent(state));
                         }
                         else
                         {
@@ -178,7 +189,14 @@ namespace NewWorldPP2.UI
                 return;
             }
 
-            state.CurrentLocationId = currentLocation.Connections[choice - 1];
+            var destinationId = currentLocation.Connections[choice - 1];
+            if (!CanTravelTo(destinationId, state))
+            {
+                Pause();
+                return;
+            }
+
+            state.CurrentLocationId = destinationId;
             var destinationLocation = map.Locations[state.CurrentLocationId];
             WeatherSystem.ChangeForLocation(state, destinationLocation.Type);
             Console.WriteLine($"You travel to {destinationLocation.Name}.");
@@ -191,6 +209,44 @@ namespace NewWorldPP2.UI
                 HandleEncounter(EncounterSystem.CreateRandomEncounter(destinationLocation), player, quests, weather);
             }
 
+            Pause();
+        }
+
+        private static bool CanTravelTo(string destinationId, WorldState state)
+        {
+            if (destinationId == "giant-cave" && CountDefeatedSideBosses(state) < RequiredSideBossDungeonIds.Length)
+            {
+                Console.WriteLine("The cave seal will only break after the bosses of the Cinder Mines, Emberfall Gauntlet, and Witchlight Laboratory are defeated.");
+                return false;
+            }
+
+            if (destinationId == "preston-tower" && !state.DefeatedDungeonBossIds.Contains("giant-cave"))
+            {
+                Console.WriteLine("The passage to Mr. Preston's tower is sealed. Defeat the Cave Warden first.");
+                return false;
+            }
+
+            return true;
+        }
+
+        private static int CountDefeatedSideBosses(WorldState state)
+        {
+            var count = 0;
+            foreach (var dungeonId in RequiredSideBossDungeonIds)
+            {
+                if (state.DefeatedDungeonBossIds.Contains(dungeonId)) count++;
+            }
+
+            return count;
+        }
+
+        private static void ShowStoryIntroduction()
+        {
+            Console.Clear();
+            Console.WriteLine("=== The Biology Curse ===");
+            Console.WriteLine("The evil science wizard Mr. Preston brewed a potion powerful enough to transform himself into a dragon.");
+            Console.WriteLine("Now he terrorizes the world from his tower, forcing everyone to do biology work every single day.");
+            Console.WriteLine("Three dungeon bosses guard the route to a giant cave and the tower beyond. Defeat them, then stop Mr. Preston.");
             Pause();
         }
 

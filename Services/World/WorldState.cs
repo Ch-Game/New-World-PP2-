@@ -1,4 +1,5 @@
-﻿
+﻿using System;
+using System.Collections.Generic;
 
 namespace NewWorldPP2.Services.World
 {
@@ -13,6 +14,10 @@ namespace NewWorldPP2.Services.World
 
         // Stores the weather condition so it survives save and load operations.
         public string CurrentWeather { get; set; } = "Clear";
+
+        public HashSet<string> DefeatedDungeonBossIds { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+        public bool StoryIntroductionSeen { get; set; }
     }
 
 }

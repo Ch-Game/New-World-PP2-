@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using NewWorldPP2.Entities;
 using NewWorldPP2.Services.World;
 using NewWorldPP2.UI;
@@ -9,27 +10,42 @@ namespace NewWorldPP2.Services
     public static class DungeonSystem
     {
         // Runs the selected dungeon or gauntlet until completion or retreat.
-        public static void Run(PlayerCharacter player, WorldLocation location, WeatherCondition? weather = null)
+        public static void Run(PlayerCharacter player, WorldLocation location, WorldState state, WeatherCondition? weather = null)
         {
+            state.DefeatedDungeonBossIds ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (state.DefeatedDungeonBossIds.Contains(location.Id))
+            {
+                Console.WriteLine($"The boss of {location.Name} has already been defeated.");
+                Pause();
+                return;
+            }
+
             var isGauntlet = location.Type == LocationType.Gauntlet;
-            var stageCount = isGauntlet ? 5 : 3;
-            var activityName = isGauntlet ? "the Emberfall Gauntlet" : "the Cinder Mines";
+            var stageCount = isGauntlet ? 5 : location.Id is "giant-cave" or "preston-tower" ? 4 : 3;
+            var activityName = location.Name;
 
             Console.Clear();
             Console.WriteLine($"=== {activityName} ===");
-            Console.WriteLine(isGauntlet
-                ? "Five champions stand between you and the champion's cache."
-                : "Three dangerous depths await beneath the mines.");
+            Console.WriteLine(location.Id switch
+            {
+                "witchlight-lab" => "Three abandoned chambers hide the alchemist's failed experiment.",
+                "giant-cave" => "Four cavern depths stand between you and the sealed passage to the wizard tower.",
+                "preston-tower" => "Climb four floors of Mr. Preston's laboratory and stop his dragon transformation.",
+                _ when isGauntlet => "Five champions stand between you and the champion's cache.",
+                _ => "Three dangerous depths await beneath the dungeon."
+            });
             Console.WriteLine("Every victory earns loot. Fleeing ends the run.");
             Console.WriteLine("Press Enter to begin...");
             Console.ReadLine();
 
             for (var stage = 1; stage <= stageCount; stage++)
             {
-                var enemy = CreateEnemy(stage, isGauntlet, player);
+                var enemy = CreateEnemy(stage, stageCount, isGauntlet, location, player);
                 Console.Clear();
                 Console.WriteLine($"=== Stage {stage}/{stageCount} ===");
-                Console.WriteLine($"A guardian blocks your path: {enemy.Name}.");
+                Console.WriteLine(stage == stageCount && location.Id == "preston-tower"
+                    ? "Mr. Preston reveals his potion-forged dragon form and attacks!"
+                    : $"A guardian blocks your path: {enemy.Name}.");
                 Console.WriteLine("Press Enter to fight...");
                 Console.ReadLine();
 
@@ -49,6 +65,7 @@ namespace NewWorldPP2.Services
                 Console.ReadLine();
             }
 
+            state.DefeatedDungeonBossIds.Add(location.Id);
             var finalReward = CreateFinalReward(isGauntlet);
             player.Inventory.Add(finalReward);
             var goldReward = (isGauntlet ? 150 : 75) + StatCalculator.RewardBonus(player.Stats) * 5;
@@ -56,29 +73,33 @@ namespace NewWorldPP2.Services
 
             Console.Clear();
             AsciiArtRenderer.WriteWeapon(finalReward.WeaponCategory);
-            Console.WriteLine(isGauntlet
-                ? "You conquer the Emberfall Gauntlet!"
-                : "You conquer the depths of the Cinder Mines!");
+            Console.WriteLine(location.Id switch
+            {
+                "giant-cave" => "You defeat the Cave Warden. The passage to Mr. Preston's tower is open!",
+                "preston-tower" => "Mr. Preston is defeated. His dragon form falls, and the daily biology assignments finally end!",
+                _ => $"You defeat {GetBossName(location.Id)} and clear {location.Name}!"
+            });
             Console.WriteLine($"Champion's cache: {goldReward} gold and {finalReward.Name}.");
             Console.WriteLine("Press Enter to return to the world...");
             Console.ReadLine();
         }
 
         // Builds a stage-appropriate guardian with scaling statistics and loot.
-        private static Enemy CreateEnemy(int stage, bool isGauntlet, PlayerCharacter player)
+        private static Enemy CreateEnemy(int stage, int stageCount, bool isGauntlet, WorldLocation location, PlayerCharacter player)
         {
             var names = isGauntlet
                 ? new[] { "Ashen Challenger", "Iron Arena Beast", "Flamebound Knight", "Obsidian Ravager", "Emberfall Flamebeast" }
                 : new[] { "Cinder Rat Swarm", "Molten Mine Stalker", "Magma Brute" };
             var index = Math.Min(stage - 1, names.Length - 1);
-            var health = (isGauntlet ? 28 : 24) + stage * (isGauntlet ? 8 : 6) + Math.Max(0, player.Stats.Perception - 5);
-            var attack = (isGauntlet ? 6 : 5) + stage + Math.Max(0, player.Stats.Strength / 4);
-            var defense = (isGauntlet ? 2 : 1) + stage + Math.Max(0, player.Stats.Wisdom / 4);
+            var isBoss = stage == stageCount;
+            var health = (isGauntlet ? 28 : 24) + stage * (isGauntlet ? 8 : 6) + Math.Max(0, player.Stats.Perception - 5) + (isBoss ? 10 : 0);
+            var attack = (isGauntlet ? 6 : 5) + stage + Math.Max(0, player.Stats.Strength / 4) + (isBoss ? 2 : 0);
+            var defense = (isGauntlet ? 2 : 1) + stage + Math.Max(0, player.Stats.Wisdom / 4) + (isBoss ? 1 : 0);
             var rarity = stage >= (isGauntlet ? 4 : 3) ? ItemRarity.Rare : ItemRarity.Uncommon;
 
-            return new Enemy
+            var enemy = new Enemy
             {
-                Name = names[index],
+                Name = isBoss ? GetBossName(location.Id) : names[index],
                 MaxHealth = health,
                 Health = health,
                 Attack = attack,
@@ -86,6 +107,31 @@ namespace NewWorldPP2.Services
                 GoldReward = (isGauntlet ? 20 : 12) * stage + StatCalculator.RewardBonus(player.Stats),
                 ExperienceReward = (isGauntlet ? 35 : 25) + stage * 10,
                 ItemReward = CreateStageLoot(stage, rarity)
+            };
+
+            if (isBoss && location.Id == "preston-tower")
+            {
+                enemy.MaxHealth = 65 + Math.Max(0, player.Level - 4) * 5;
+                enemy.Health = enemy.MaxHealth;
+                enemy.Attack = 9 + Math.Max(0, player.Level - 4) / 2;
+                enemy.Defense = 4 + Math.Max(0, player.Level - 4) / 3;
+                enemy.PotionUsesRemaining = 2;
+                enemy.PotionHealAmount = 12;
+            }
+
+            return enemy;
+        }
+
+        private static string GetBossName(string dungeonId)
+        {
+            return dungeonId switch
+            {
+                "cinder-mines" => "Cinder-Maw, the Magma Brute",
+                "emberfall-gauntlet" => "The Emberfall Flamebeast",
+                "witchlight-lab" => "The Vialback Horror",
+                "giant-cave" => "The Cave Warden",
+                "preston-tower" => "Mr. Preston",
+                _ => "Dungeon Guardian"
             };
         }
 

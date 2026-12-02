@@ -17,6 +17,10 @@ namespace NewWorldPP2.Services
             AsciiArtRenderer.WriteFight(enemy, ChooseWeapon(player)?.WeaponCategory);
             Console.WriteLine($"A fight begins: {enemy.Name}!");
             Console.WriteLine(enemy.Name + " has " + enemy.MaxHealth + " health.");
+            if (enemy.PotionUsesRemaining > 0)
+            {
+                Console.WriteLine($"{enemy.Name} has {enemy.PotionUsesRemaining} restorative potions ready.");
+            }
             Console.WriteLine($"Weather: {weather.Name} - {weather.Description}");
             var round = 1;
             var moveDefenseBonus = 0;
@@ -65,7 +69,10 @@ namespace NewWorldPP2.Services
 
                 if (actionSucceeded && enemy.Health > 0)
                 {
-                    EnemyAttack(player, enemy, weather, moveDefenseBonus);
+                    if (!EnemyDrinkPotion(enemy))
+                    {
+                        EnemyAttack(player, enemy, weather, moveDefenseBonus);
+                    }
                     moveDefenseBonus = 0;
                     round++;
                 }
@@ -95,6 +102,22 @@ namespace NewWorldPP2.Services
 
             Console.WriteLine("You are defeated.");
             return false;
+        }
+
+        private static bool EnemyDrinkPotion(Enemy enemy)
+        {
+            if (enemy.PotionUsesRemaining <= 0 || enemy.PotionHealAmount <= 0 || enemy.Health > enemy.MaxHealth / 2)
+            {
+                return false;
+            }
+
+            var healing = Math.Min(enemy.PotionHealAmount, enemy.MaxHealth - enemy.Health);
+            if (healing <= 0) return false;
+
+            enemy.Health += healing;
+            enemy.PotionUsesRemaining--;
+            Console.WriteLine($"{enemy.Name} drinks a potion and restores {healing} health!");
+            return true;
         }
 
         // Calculates player damage using the strongest available weapon.
