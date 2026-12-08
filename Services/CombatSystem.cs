@@ -9,7 +9,7 @@ namespace NewWorldPP2.Services
     public static class CombatSystem
     {
         // Presents combat actions until the player wins, flees, or is defeated.
-        public static bool Fight(PlayerCharacter player, Enemy enemy, WeatherCondition? weather = null)
+        public static bool Fight(PlayerCharacter player, Enemy enemy, WeatherCondition? weather = null, bool awardRewards = true)
         {
             weather ??= WeatherSystem.GetCondition("Clear");
             player.RefreshMoves();
@@ -80,6 +80,12 @@ namespace NewWorldPP2.Services
 
             if (enemy.Health <= 0)
             {
+                if (!awardRewards)
+                {
+                    Console.WriteLine($"You defeat {enemy.Name}, but gain no combat rewards.");
+                    return true;
+                }
+
                 Console.WriteLine($"You defeat {enemy.Name} and earn {enemy.GoldReward} gold.");
                 player.Gold += enemy.GoldReward;
                 var previousPoints = player.SpecialMovePoints;

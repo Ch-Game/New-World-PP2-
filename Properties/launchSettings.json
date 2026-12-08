@@ -1,0 +1,8 @@
+{
+  "profiles": {
+    "New World (PP2)": {
+      "commandName": "Project",
+      "commandLineArgs": "--local"
+    }
+  }
+}

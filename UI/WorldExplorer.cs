@@ -67,7 +67,8 @@ namespace NewWorldPP2.UI
                     Console.WriteLine("3) Search for an encounter");
                     Console.WriteLine("4) Challenge a local NPC");
                     Console.WriteLine("5) View quests");
-                    Console.WriteLine("6) Back");
+                    Console.WriteLine("6) Check wealth and morality");
+                    Console.WriteLine("7) Back");
                     Console.Write("Choose an action: ");
                     action = Console.ReadLine() switch
                     {
@@ -76,6 +77,7 @@ namespace NewWorldPP2.UI
                         "3" => "5",
                         "4" => "6",
                         "5" => "7",
+                        "6" => "9",
                         _ => string.Empty
                     };
                     if (action.Length == 0) continue;
@@ -123,6 +125,10 @@ namespace NewWorldPP2.UI
                         break;
                     case "8":
                         return;
+                    case "9":
+                        ShowWealthAndMorality(player);
+                        Pause();
+                        break;
                     default:
                         Console.WriteLine("Invalid choice.");
                         Pause();
@@ -148,6 +154,7 @@ namespace NewWorldPP2.UI
             Console.WriteLine("=== The Realms of Aetheria ===");
             Console.WriteLine($"Adventurer: {player.Name}");
             Console.WriteLine($"Level: {player.Level} | XP: {player.Experience}/{player.ExperienceToNextLevel} | Stat points: {player.UnspentStatPoints}");
+            Console.WriteLine($"Wealth: {player.Gold} gold | Morality: {player.Morality}");
             Console.WriteLine($"Location: {location.Name} ({location.Type})");
             var weather = WeatherSystem.GetCurrent(state);
             Console.WriteLine($"Weather: {weather.Name} - {weather.Description}");
@@ -158,6 +165,26 @@ namespace NewWorldPP2.UI
 
             Console.WriteLine();
             Console.WriteLine(location.Description);
+        }
+
+        private static void ShowWealthAndMorality(PlayerCharacter player)
+        {
+            Console.Clear();
+            Console.WriteLine("=== Wealth and Morality ===");
+            Console.WriteLine($"Economic status: {player.Gold} gold");
+            Console.WriteLine($"Morality: {player.Morality}/100 ({GetMoralityDescription(player.Morality)})");
+        }
+
+        private static string GetMoralityDescription(int morality)
+        {
+            return morality switch
+            {
+                >= 50 => "honorable",
+                >= 15 => "kind",
+                <= -50 => "infamous",
+                <= -15 => "cruel",
+                _ => "neutral"
+            };
         }
 
         // Moves to a connected location and may trigger a road encounter.
@@ -286,9 +313,10 @@ namespace NewWorldPP2.UI
                             }
                             break;
                         case "2":
-                            if (encounter.Enemy != null && CombatSystem.Fight(player, encounter.Enemy, weather))
+                            if (encounter.Enemy != null)
                             {
-                                RecordQuestProgress(quests);
+                                ApplyViolenceConsequences(player, moralityLoss: 5, fine: 10);
+                                CombatSystem.Fight(player, encounter.Enemy, weather, awardRewards: false);
                             }
                             break;
                         case "0":
@@ -436,8 +464,57 @@ namespace NewWorldPP2.UI
             Console.WriteLine(interaction.Name);
             Console.WriteLine(interaction.Description);
             Console.WriteLine();
+            if (interaction.Type == WorldInteractionType.Npc)
+            {
+                InteractWithNpc(player, interaction, weather);
+                Pause();
+                return;
+            }
+
             ResolveInteraction(player, location, interaction, quests, weather);
             Pause();
+        }
+
+        private static void InteractWithNpc(PlayerCharacter player, WorldInteraction interaction, WeatherCondition weather)
+        {
+            Console.WriteLine("1) Speak peacefully");
+            Console.WriteLine("2) Attack this person");
+            Console.WriteLine("0) Back");
+            Console.Write("Choose an action: ");
+
+            switch (Console.ReadLine())
+            {
+                case "1":
+                    player.AdjustMorality(1);
+                    Console.WriteLine("You have a useful conversation and gain a better understanding of the area.");
+                    break;
+                case "2":
+                    ApplyViolenceConsequences(player, moralityLoss: 10, fine: 15);
+                    var target = new Enemy
+                    {
+                        Name = interaction.Name,
+                        MaxHealth = 22,
+                        Health = 22,
+                        Attack = 6,
+                        Defense = 3
+                    };
+                    CombatSystem.Fight(player, target, weather, awardRewards: false);
+                    break;
+                case "0":
+                    Console.WriteLine("You leave the person alone.");
+                    break;
+                default:
+                    Console.WriteLine("Invalid choice.");
+                    break;
+            }
+        }
+
+        private static void ApplyViolenceConsequences(PlayerCharacter player, int moralityLoss, int fine)
+        {
+            player.AdjustMorality(-moralityLoss);
+            var paidFine = Math.Min(player.Gold, fine);
+            player.Gold -= paidFine;
+            Console.WriteLine($"Your morality falls by {moralityLoss}. Local authorities fine you {paidFine} gold.");
         }
 
         // Applies the behavior associated with one selected interaction.
@@ -446,7 +523,7 @@ namespace NewWorldPP2.UI
             switch (interaction.Type)
             {
                 case WorldInteractionType.Npc:
-                    player.Morality++;
+                    player.AdjustMorality(1);
                     Console.WriteLine("You have a useful conversation and gain a better understanding of the area.");
                     break;
                 case WorldInteractionType.Quest:
@@ -466,7 +543,7 @@ namespace NewWorldPP2.UI
                         GoldReward = 15,
                         ExperienceReward = 40
                     });
-                    player.Morality++;
+                    player.AdjustMorality(1);
                     Console.WriteLine("Quest accepted and added to your tracked quests.");
                     break;
                 case WorldInteractionType.Service:
@@ -516,7 +593,7 @@ namespace NewWorldPP2.UI
             {
                 var restored = WeatherSystem.GetHealingAmount(player.MaxHealth - player.Health, weather);
                 player.Health += restored;
-                player.Morality++;
+                player.AdjustMorality(1);
                 Console.WriteLine($"The service restores {restored} health and lifts your spirits.");
             }
             else if (interaction.Id.Contains("smith", StringComparison.Ordinal))
@@ -697,7 +774,7 @@ namespace NewWorldPP2.UI
         {
             var restored = WeatherSystem.GetHealingAmount(player.MaxHealth - player.Health, weather);
             player.Health += restored;
-            player.Morality++;
+            player.AdjustMorality(1);
             Console.WriteLine("You pray at the shrine. Your wounds close and your resolve strengthens.");
             Console.WriteLine($"You recover {restored} health and morality increases by 1.");
         }
@@ -712,7 +789,7 @@ namespace NewWorldPP2.UI
         private static void TownNews(PlayerCharacter player)
         {
             Console.WriteLine("The townsfolk welcome you. Ask around for local news.");
-            player.Morality++;
+            player.AdjustMorality(1);
         }
 
         private static void InvalidServiceChoice()

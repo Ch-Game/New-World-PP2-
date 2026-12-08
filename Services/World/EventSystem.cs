@@ -25,13 +25,13 @@ namespace NewWorldPP2.Services.World
             else if (roll > 1)
             {
                 Console.WriteLine("Partial failure: consequences apply.");
-                player.Morality -= 1;
+                player.AdjustMorality(-1);
             }
             else
             {
                 Console.WriteLine("Critical failure: disastrous outcome.");
                 player.Health = Math.Max(1, player.Health / 2);
-                player.Morality -= 5;
+                player.AdjustMorality(-5);
             }
         }
     }

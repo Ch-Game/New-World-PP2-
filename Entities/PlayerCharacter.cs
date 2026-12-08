@@ -32,6 +32,11 @@ namespace NewWorldPP2.Entities
         public List<string> EquippedMoves { get; set; } = new();
         public HashSet<string> OpenedChestIds { get; set; } = new();
 
+        public void AdjustMorality(int amount)
+        {
+            Morality = (int)Math.Clamp((long)Morality + amount, -100L, 100L);
+        }
+
         // Records a chest as opened and prevents the same chest from being opened twice.
         public bool TryOpenChest(string chestId)
         {
