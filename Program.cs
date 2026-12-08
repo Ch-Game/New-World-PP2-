@@ -11,8 +11,10 @@ namespace NewWorldPP2
     class Program
     {
         // Runs the main menu until the player chooses to exit.
-        static void Main(string[] args)
+        static async Task Main(string[] args)
         {
+            await GameSave.InitializeAsync(args);
+
             PlayerCharacter? player = null;
             string? saveUsername = null;
             string? savePassword = null;
