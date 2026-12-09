@@ -1,4 +1,6 @@
 using System;
+using System.Diagnostics;
+using System.Threading;
 using NewWorldPP2.Entities;
 using NewWorldPP2.UI;
 using NewWorldPP2.Services.World;
@@ -9,7 +11,7 @@ namespace NewWorldPP2.Services
     public static class CombatSystem
     {
         // Presents combat actions until the player wins, flees, or is defeated.
-        public static bool Fight(PlayerCharacter player, Enemy enemy, WeatherCondition? weather = null, bool awardRewards = true)
+        public static bool Fight(PlayerCharacter player, Enemy enemy, WeatherCondition? weather = null, bool awardRewards = true, bool timedDodge = false)
         {
             weather ??= WeatherSystem.GetCondition("Clear");
             player.RefreshMoves();
@@ -71,7 +73,7 @@ namespace NewWorldPP2.Services
                 {
                     if (!EnemyDrinkPotion(enemy))
                     {
-                        EnemyAttack(player, enemy, weather, moveDefenseBonus);
+                        EnemyAttack(player, enemy, weather, moveDefenseBonus, timedDodge);
                     }
                     moveDefenseBonus = 0;
                     round++;
@@ -162,8 +164,10 @@ namespace NewWorldPP2.Services
         }
 
         // Applies the enemy's attack after a successful player action.
-        private static void EnemyAttack(PlayerCharacter player, Enemy enemy, WeatherCondition weather, int moveDefenseBonus = 0)
+        private static void EnemyAttack(PlayerCharacter player, Enemy enemy, WeatherCondition weather, int moveDefenseBonus = 0, bool timedDodge = false)
         {
+            if (timedDodge && TryTimedDodge(enemy)) return;
+
             var defense = GetArmorDefense(player) + StatCalculator.DefenseBonus(player.Stats) + weather.PlayerDefenseModifier + moveDefenseBonus;
             var targetDefense = 8 + defense;
             var attackRoll = Dice.RollD20(enemy.Attack + weather.EnemyAttackModifier);
@@ -180,6 +184,26 @@ namespace NewWorldPP2.Services
             Console.WriteLine(attackRoll.IsCriticalSuccess
                 ? $"Critical hit! {enemy.Name} hits you for {damage} damage."
                 : $"{enemy.Name} hits you for {damage} damage.");
+        }
+
+        private static bool TryTimedDodge(Enemy enemy)
+        {
+            const int dodgeWindowMilliseconds = 2000;
+            Console.WriteLine($"{enemy.Name} telegraphs a heavy strike! Press D within 2 seconds to dodge.");
+            var timer = Stopwatch.StartNew();
+            while (timer.ElapsedMilliseconds < dodgeWindowMilliseconds)
+            {
+                if (Console.KeyAvailable && Console.ReadKey(true).Key == ConsoleKey.D)
+                {
+                    Console.WriteLine("You dodge the strike at the last moment!");
+                    return true;
+                }
+
+                Thread.Sleep(10);
+            }
+
+            Console.WriteLine("The dodge window closes!");
+            return false;
         }
 
         private static bool UseMove(PlayerCharacter player, Enemy enemy, WeatherCondition weather, out int defenseBonus)

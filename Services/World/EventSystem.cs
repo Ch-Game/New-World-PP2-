@@ -10,7 +10,8 @@ namespace NewWorldPP2.Services.World
         // Trigger an event that is influenced by a d20 roll. High rolls are better for player.
         public void TriggerEvent(string eventName, PlayerCharacter player)
         {
-            var roll = Math.Min(20, Dice.Roll() + StatCalculator.SocialBonus(player.Stats) + StatCalculator.RewardBonus(player.Stats));
+            var modifier = StatCalculator.SocialBonus(player.Stats) + StatCalculator.RewardBonus(player.Stats);
+            var roll = Math.Min(20, Dice.Roll(20, modifier));
             Console.WriteLine($"Event '{eventName}' triggered. d20 roll: {roll}");
             if (roll == 20)
             {

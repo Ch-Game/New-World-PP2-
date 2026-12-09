@@ -49,7 +49,7 @@ namespace NewWorldPP2.Services
                 Console.WriteLine("Press Enter to fight...");
                 Console.ReadLine();
 
-                if (!CombatSystem.Fight(player, enemy, weather))
+                if (!CombatSystem.Fight(player, enemy, weather, timedDodge: stage == stageCount && location.Id == "preston-tower"))
                 {
                     if (player.Health > 0)
                     {
@@ -66,6 +66,11 @@ namespace NewWorldPP2.Services
             }
 
             state.DefeatedDungeonBossIds.Add(location.Id);
+            if (location.Id == "preston-tower")
+            {
+                player.SecondLifeAvailable = true;
+            }
+
             var finalReward = CreateFinalReward(isGauntlet);
             player.Inventory.Add(finalReward);
             var goldReward = (isGauntlet ? 150 : 75) + StatCalculator.RewardBonus(player.Stats) * 5;
@@ -81,6 +86,26 @@ namespace NewWorldPP2.Services
             });
             Console.WriteLine($"Champion's cache: {goldReward} gold and {finalReward.Name}.");
             Console.WriteLine("Press Enter to return to the world...");
+            Console.ReadLine();
+            if (location.Id == "preston-tower")
+            {
+                ShowFinalBossEpilogue();
+            }
+        }
+
+        private static void ShowFinalBossEpilogue()
+        {
+            Console.Clear();
+            Console.WriteLine("=== Beyond the Last Horizon ===");
+            Console.WriteLine();
+            Console.WriteLine("As Preston falls, a silver seam opens in the air. A voice drifts through:");
+            Console.WriteLine("\"You have finished one journey. Do not mistake it for the last.\"");
+            Console.WriteLine("\"There are countless adventures beyond this world. Some belong to realms not your own.\"");
+            Console.WriteLine();
+            Console.WriteLine("The light settles around you. A second life is now yours if you should fall.");
+            Console.WriteLine("The world remains open to you; there are still paths to walk and mysteries to find.");
+            Console.WriteLine();
+            Console.WriteLine("Press Enter to return to your adventure...");
             Console.ReadLine();
         }
 

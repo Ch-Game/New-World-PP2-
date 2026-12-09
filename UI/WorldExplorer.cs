@@ -135,6 +135,18 @@ namespace NewWorldPP2.UI
                         break;
                 }
 
+                if (player.Health <= 0 && player.SecondLifeAvailable)
+                {
+                    player.SecondLifeAvailable = false;
+                    player.Health = Math.Max(1, player.MaxHealth / 2);
+                    Console.Clear();
+                    Console.WriteLine("Your second life awakens. You return with renewed strength!");
+                    Console.WriteLine($"Health restored to {player.Health}/{player.MaxHealth} HP.");
+                    onAutosave?.Invoke();
+                    Pause();
+                    continue;
+                }
+
                 onAutosave?.Invoke();
 
                 if (player.Health <= 0)
@@ -154,6 +166,7 @@ namespace NewWorldPP2.UI
             Console.WriteLine("=== The Realms of Aetheria ===");
             Console.WriteLine($"Adventurer: {player.Name}");
             Console.WriteLine($"Level: {player.Level} | XP: {player.Experience}/{player.ExperienceToNextLevel} | Stat points: {player.UnspentStatPoints}");
+            Console.WriteLine($"Second life: {(player.SecondLifeAvailable ? "Available" : "Not available")}");
             Console.WriteLine($"Wealth: {player.Gold} gold | Morality: {player.Morality}");
             Console.WriteLine($"Location: {location.Name} ({location.Type})");
             var weather = WeatherSystem.GetCurrent(state);

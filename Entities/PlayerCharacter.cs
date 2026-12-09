@@ -20,6 +20,7 @@ namespace NewWorldPP2.Entities
         public string Backstory { get; set; } = string.Empty;
         public int MaxHealth { get; set; } = 10;
         public int Health { get; set; } = 10;
+        public bool SecondLifeAvailable { get; set; }
         public int Morality { get; set; } = 0;
         public int Gold { get; set; } = 50;
         public int Level { get; set; } = 1;
